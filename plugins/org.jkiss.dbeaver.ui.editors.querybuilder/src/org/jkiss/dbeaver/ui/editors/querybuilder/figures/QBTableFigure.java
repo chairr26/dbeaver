@@ -16,45 +16,92 @@
  */
 package org.jkiss.dbeaver.ui.editors.querybuilder.figures;
 
-import org.eclipse.draw2d.*;
-import org.eclipse.swt.graphics.Color;
+import org.eclipse.draw2d.BorderLayout;
+import org.eclipse.draw2d.Figure;
+import org.eclipse.draw2d.Graphics;
+import org.eclipse.draw2d.IFigure;
+import org.eclipse.draw2d.Label;
+import org.eclipse.draw2d.MarginBorder;
+import org.eclipse.draw2d.PositionConstants;
+import org.eclipse.draw2d.ToolbarLayout;
+import org.eclipse.draw2d.geometry.Dimension;
+import org.eclipse.draw2d.geometry.Rectangle;
+import org.eclipse.jface.resource.JFaceResources;
+import org.eclipse.swt.SWT;
 import org.jkiss.code.NotNull;
 
 /**
- * The box drawn on the canvas for a single {@link org.jkiss.dbeaver.ui.editors.querybuilder.model.QBTable}:
- * a colored title bar (table/alias name) over a stack of column rows, each
- * built by {@link QBColumnFigure}. Visually modeled after the "employees" /
- * "attendance" boxes from the feature's reference screenshot and structurally
- * close to org.jkiss.dbeaver.ui.editors.erd.figures.EntityFigure.
+ * A table on the canvas, drawn as a rounded card: colored header with the
+ * table name and a close button, then one {@link QBColumnFigure} per column.
  */
 public class QBTableFigure extends Figure {
 
+    private static final int SHADOW = 3;
+
+    private final Figure header;
     private final Label titleLabel;
+    private final QBCloseButtonFigure closeButton;
     private final Figure columnsPane;
 
     public QBTableFigure(@NotNull String title) {
         ToolbarLayout layout = new ToolbarLayout(false);
+        layout.setStretchMinorAxis(true);
         layout.setSpacing(0);
         setLayoutManager(layout);
-        setBorder(new LineBorder(ColorConstants.gray, 1));
-        setOpaque(true);
+        setBorder(new MarginBorder(0, 0, SHADOW + 4, 1));
 
+        header = new Figure();
+        header.setLayoutManager(new BorderLayout());
+        header.setBorder(new MarginBorder(8, 14, 8, 10));
         titleLabel = new Label(title);
-        titleLabel.setForegroundColor(ColorConstants.white);
-        titleLabel.setBackgroundColor(new Color(null, 94, 98, 214));
-        titleLabel.setOpaque(true);
-        titleLabel.setBorder(new MarginBorder(4, 8, 4, 8));
+        titleLabel.setForegroundColor(QBStyle.HEADER_TEXT);
+        titleLabel.setFont(JFaceResources.getFontRegistry().getBold(JFaceResources.DEFAULT_FONT));
         titleLabel.setLabelAlignment(PositionConstants.LEFT);
-        add(titleLabel);
+        header.add(titleLabel, BorderLayout.CENTER);
+        closeButton = new QBCloseButtonFigure(QBStyle.HEADER_CLOSE_BG, QBStyle.HEADER_TEXT);
+        header.add(closeButton, BorderLayout.RIGHT);
+        add(header);
 
         columnsPane = new Figure();
         ToolbarLayout columnsLayout = new ToolbarLayout(false);
+        columnsLayout.setStretchMinorAxis(true);
         columnsLayout.setSpacing(0);
         columnsPane.setLayoutManager(columnsLayout);
-        columnsPane.setBackgroundColor(ColorConstants.white);
-        columnsPane.setOpaque(true);
-        columnsPane.setBorder(new MarginBorder(2));
+        columnsPane.setBorder(new MarginBorder(4, 2, 2, 2));
         add(columnsPane);
+    }
+
+    @Override
+    public Dimension getPreferredSize(int wHint, int hHint) {
+        Dimension size = super.getPreferredSize(wHint, hHint).getCopy();
+        size.width = Math.max(size.width, QBStyle.CARD_MIN_WIDTH);
+        return size;
+    }
+
+    @Override
+    protected void paintFigure(Graphics g) {
+        Rectangle r = getBounds();
+        Rectangle card = new Rectangle(r.x, r.y, r.width - 2, r.height - SHADOW - 1);
+        int arc = QBStyle.CARD_ARC;
+        g.setAntialias(SWT.ON);
+
+        g.setBackgroundColor(QBStyle.CARD_SHADOW);
+        g.fillRoundRectangle(card.getTranslated(1, SHADOW), arc, arc);
+
+        g.setBackgroundColor(QBStyle.CARD_BG);
+        g.fillRoundRectangle(card, arc, arc);
+
+        // header: rounded on top, square where it meets the column list
+        int headerHeight = header.getBounds().height;
+        g.pushState();
+        g.clipRect(new Rectangle(card.x, card.y, card.width + 1, headerHeight));
+        g.setBackgroundColor(QBStyle.HEADER_BG);
+        g.fillRoundRectangle(new Rectangle(card.x, card.y, card.width, headerHeight + arc), arc, arc);
+        g.popState();
+
+        g.setForegroundColor(QBStyle.CARD_BORDER);
+        g.setLineWidth(1);
+        g.drawRoundRectangle(card, arc, arc);
     }
 
     public void setTitle(@NotNull String title) {
@@ -62,11 +109,12 @@ public class QBTableFigure extends Figure {
     }
 
     @NotNull
-    public IFigure getColumnsPane() {
-        return columnsPane;
+    public IFigure getCloseButton() {
+        return closeButton;
     }
 
-    public void setHighlighted(boolean highlighted) {
-        setBorder(new LineBorder(highlighted ? ColorConstants.blue : ColorConstants.gray, highlighted ? 2 : 1));
+    @NotNull
+    public IFigure getColumnsPane() {
+        return columnsPane;
     }
 }

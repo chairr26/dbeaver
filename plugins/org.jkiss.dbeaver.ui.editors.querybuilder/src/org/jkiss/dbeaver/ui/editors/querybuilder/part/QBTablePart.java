@@ -17,10 +17,13 @@
 package org.jkiss.dbeaver.ui.editors.querybuilder.part;
 
 import org.eclipse.draw2d.IFigure;
+import org.eclipse.draw2d.MouseEvent;
+import org.eclipse.draw2d.MouseListener;
 import org.eclipse.draw2d.geometry.Point;
 import org.eclipse.draw2d.geometry.Rectangle;
 import org.eclipse.gef.EditPart;
 import org.eclipse.gef.EditPolicy;
+import org.jkiss.dbeaver.ui.editors.querybuilder.command.QBTableRemoveCommand;
 import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBTableFigure;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBColumn;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBTable;
@@ -38,7 +41,16 @@ public class QBTablePart extends QBAbstractPart {
 
     @Override
     protected IFigure createFigure() {
-        return new QBTableFigure(getTable().getAliasOrName());
+        QBTableFigure figure = new QBTableFigure(getTable().getAliasOrName());
+        figure.getCloseButton().addMouseListener(new MouseListener.Stub() {
+            @Override
+            public void mousePressed(MouseEvent me) {
+                getViewer().getEditDomain().getCommandStack()
+                    .execute(new QBTableRemoveCommand(getQueryModel(), getTable()));
+                me.consume();
+            }
+        });
+        return figure;
     }
 
     public QBTable getTable() {

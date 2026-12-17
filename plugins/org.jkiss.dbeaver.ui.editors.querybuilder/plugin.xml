@@ -26,14 +26,9 @@
                  class="org.jkiss.dbeaver.ui.editors.querybuilder.navigator.OpenQueryBuilderHandler">
             <enabledWhen>
                 <with variable="selection">
-                    <count value="+"/>
+                    <count value="1"/>
                     <iterate operator="and">
-                        <adapt type="org.jkiss.dbeaver.model.struct.DBSObject">
-                            <or>
-                                <instanceof value="org.jkiss.dbeaver.model.struct.rdb.DBSTable"/>
-                                <test property="org.jkiss.dbeaver.model.isTableContainer"/>
-                            </or>
-                        </adapt>
+                        <instanceof value="org.jkiss.dbeaver.model.navigator.DBNDatabaseNode"/>
                     </iterate>
                 </with>
             </enabledWhen>

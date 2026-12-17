@@ -21,12 +21,15 @@ import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.Log;
+import org.jkiss.dbeaver.model.DBUtils;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
 import org.jkiss.dbeaver.model.struct.DBSEntity;
+import org.jkiss.dbeaver.model.struct.DBSEntityAssociation;
 import org.jkiss.dbeaver.model.struct.DBSEntityAttribute;
 import org.jkiss.dbeaver.model.struct.DBSEntityConstraint;
 import org.jkiss.dbeaver.model.struct.DBSEntityConstraintType;
 import org.jkiss.dbeaver.model.struct.DBSEntityReferrer;
+import org.jkiss.dbeaver.model.struct.rdb.DBSTableForeignKey;
 import org.jkiss.utils.CommonUtils;
 
 import java.util.ArrayList;
@@ -49,6 +52,7 @@ public class QBTable extends QBModelObject {
     private Point location = new Point(0, 0);
     private final List<QBColumn> columns = new ArrayList<>();
     private Set<DBSEntityAttribute> primaryKeyAttributes;
+    private Set<DBSEntityAttribute> foreignKeyAttributes;
 
     public QBTable(@NotNull DBSEntity entity, @NotNull String alias) {
         this.entity = entity;
@@ -120,10 +124,36 @@ public class QBTable extends QBModelObject {
         List<? extends DBSEntityAttribute> attributes = entity.getAttributes(monitor);
         if (attributes != null) {
             for (DBSEntityAttribute attribute : attributes) {
+                // skip system/pseudo columns (e.g. PostgreSQL ctid, xmin), as the ER Diagram does
+                if (DBUtils.isHiddenObject(attribute)) {
+                    continue;
+                }
                 columns.add(new QBColumn(this, attribute));
             }
         }
         resolvePrimaryKey(monitor);
+        resolveForeignKeys(monitor);
+    }
+
+    private void resolveForeignKeys(@NotNull DBRProgressMonitor monitor) {
+        foreignKeyAttributes = new HashSet<>();
+        try {
+            for (DBSEntityAssociation association : CommonUtils.safeCollection(entity.getAssociations(monitor))) {
+                if (association instanceof DBSTableForeignKey fk) {
+                    for (var ref : CommonUtils.safeList(fk.getAttributeReferences(monitor))) {
+                        if (ref.getAttribute() != null) {
+                            foreignKeyAttributes.add(ref.getAttribute());
+                        }
+                    }
+                }
+            }
+        } catch (DBException e) {
+            log.debug("Can't resolve foreign keys for " + entity.getName(), e);
+        }
+    }
+
+    public boolean isForeignKeyAttribute(@NotNull DBSEntityAttribute attribute) {
+        return foreignKeyAttributes != null && foreignKeyAttributes.contains(attribute);
     }
 
     private void resolvePrimaryKey(@NotNull DBRProgressMonitor monitor) {

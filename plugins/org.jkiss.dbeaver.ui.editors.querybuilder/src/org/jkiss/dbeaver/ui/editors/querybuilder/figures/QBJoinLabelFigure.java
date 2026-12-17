@@ -16,45 +16,61 @@
  */
 package org.jkiss.dbeaver.ui.editors.querybuilder.figures;
 
-import org.eclipse.draw2d.ColorConstants;
+import org.eclipse.draw2d.Cursors;
 import org.eclipse.draw2d.Figure;
+import org.eclipse.draw2d.Graphics;
+import org.eclipse.draw2d.IFigure;
 import org.eclipse.draw2d.Label;
-import org.eclipse.draw2d.LineBorder;
 import org.eclipse.draw2d.MarginBorder;
 import org.eclipse.draw2d.ToolbarLayout;
+import org.eclipse.draw2d.geometry.Rectangle;
+import org.eclipse.jface.resource.JFaceResources;
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBJoinType;
 
 /**
- * The small floating badge drawn at the midpoint of a join connection, e.g.
- * "INNER [x]" - matches the pill shown on the connection line in the feature's
- * reference screenshot. Clicking the type text opens a dropdown to change the
- * join type (see org.jkiss.dbeaver.ui.editors.querybuilder.part.QBJoinPart),
- * clicking the "x" removes the join.
+ * The pill-shaped badge in the middle of a join line: "INNER (x)".
+ * Clicking the text opens the join type menu, clicking (x) removes the join
+ * (wired in org.jkiss.dbeaver.ui.editors.querybuilder.part.QBJoinPart).
+ * Joins without a backing foreign key are shown in amber as a hint.
  */
 public class QBJoinLabelFigure extends Figure {
 
-    private static final Color KEY_BASED_BG = new Color(null, 235, 240, 255);
-    private static final Color NO_KEY_BG = new Color(null, 255, 240, 220);
-
     private final Label typeLabel;
-    private final Label closeButton;
+    private final QBCloseButtonFigure closeButton;
+    private Color fill = QBStyle.BADGE_BG;
+    private Color outline = QBStyle.BADGE_BORDER;
 
     public QBJoinLabelFigure() {
         ToolbarLayout layout = new ToolbarLayout(true);
-        layout.setSpacing(4);
+        layout.setSpacing(6);
+        layout.setMinorAlignment(ToolbarLayout.ALIGN_CENTER);
         setLayoutManager(layout);
-        setBorder(new LineBorder(ColorConstants.gray, 1));
-        setOpaque(true);
-        setBorder(new org.eclipse.draw2d.CompoundBorder(new LineBorder(ColorConstants.gray, 1), new MarginBorder(2, 6, 2, 4)));
+        setBorder(new MarginBorder(3, 10, 3, 4));
 
         typeLabel = new Label("INNER");
+        typeLabel.setFont(JFaceResources.getFontRegistry().getBold(JFaceResources.DEFAULT_FONT));
+        typeLabel.setForegroundColor(QBStyle.BADGE_TEXT);
+        typeLabel.setCursor(Cursors.HAND);
         add(typeLabel);
 
-        closeButton = new Label("\u2715");
-        closeButton.setForegroundColor(ColorConstants.red);
+        closeButton = new QBCloseButtonFigure(QBStyle.CLOSE_BG, QBStyle.CLOSE_FG);
         add(closeButton);
+    }
+
+    @Override
+    protected void paintFigure(Graphics g) {
+        Rectangle r = getBounds().getCopy();
+        r.width -= 1;
+        r.height -= 1;
+        g.setAntialias(SWT.ON);
+        g.setBackgroundColor(fill);
+        g.fillRoundRectangle(r, r.height, r.height);
+        g.setForegroundColor(outline);
+        g.setLineWidth(1);
+        g.drawRoundRectangle(r, r.height, r.height);
     }
 
     public void setJoinType(@NotNull QBJoinType type) {
@@ -62,10 +78,13 @@ public class QBJoinLabelFigure extends Figure {
     }
 
     public void setKeyBased(boolean keyBased) {
-        setBackgroundColor(keyBased ? KEY_BASED_BG : NO_KEY_BG);
+        fill = keyBased ? QBStyle.BADGE_BG : QBStyle.BADGE_NO_KEY_BG;
+        outline = keyBased ? QBStyle.BADGE_BORDER : QBStyle.BADGE_NO_KEY_BORDER;
+        typeLabel.setForegroundColor(keyBased ? QBStyle.BADGE_TEXT : QBStyle.BADGE_NO_KEY_TEXT);
         setToolTip(new Label(keyBased
-            ? "This join follows a declared foreign key"
-            : "No foreign key found between these columns - double check this join condition"));
+            ? "This join follows a declared foreign key. Click to change the join type."
+            : "No foreign key found between these columns - double check this join condition. Click to change the join type."));
+        repaint();
     }
 
     @NotNull
@@ -74,7 +93,7 @@ public class QBJoinLabelFigure extends Figure {
     }
 
     @NotNull
-    public Label getCloseButton() {
+    public IFigure getCloseButton() {
         return closeButton;
     }
 }

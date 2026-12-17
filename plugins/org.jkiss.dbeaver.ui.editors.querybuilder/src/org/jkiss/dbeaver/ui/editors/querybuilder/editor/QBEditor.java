@@ -24,6 +24,7 @@ import org.eclipse.gef.commands.CommandStack;
 import org.eclipse.gef.commands.CommandStackEvent;
 import org.eclipse.gef.commands.CommandStackEventListener;
 import org.eclipse.gef.editparts.ScalableFreeformRootEditPart;
+import org.eclipse.jface.resource.JFaceResources;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
@@ -71,7 +72,7 @@ public class QBEditor extends EditorPart {
     private QBOrderByPanel orderByPanel;
     private Button distinctButton;
     private Spinner limitSpinner;
-    private boolean unjoinedWarningShown;
+    private Label warningLabel;
 
     @Override
     public void init(IEditorSite site, IEditorInput input) throws PartInitException {
@@ -122,7 +123,9 @@ public class QBEditor extends EditorPart {
         viewer.getEditDomain().getCommandStack().addCommandStackEventListener(new CommandStackEventListener() {
             @Override
             public void stackChanged(CommandStackEvent event) {
-                if (event.getDetail() == CommandStack.POST_MASK) {
+                // POST_MASK is a bit mask covering execute, undo and redo - every
+                // finished change (e.g. ticking a column) refreshes the SQL at once
+                if ((event.getDetail() & CommandStack.POST_MASK) != 0) {
                     refreshAll();
                 }
             }
@@ -130,22 +133,10 @@ public class QBEditor extends EditorPart {
     }
 
     private void createToolbar(Composite parent) {
-        Composite bar = new Composite(parent, SWT.NONE);
-        bar.setLayout(new GridLayout(2, false));
-
-        Button addTableButton = new Button(bar, SWT.PUSH);
-        addTableButton.setText("Add table...");
-        addTableButton.addSelectionListener(new SelectionAdapter() {
-            @Override
-            public void widgetSelected(SelectionEvent e) {
-                UIUtils.showMessageBox(getSite().getShell(), "Add table",
-                    "Drag a table or view from the Database Navigator onto the canvas to add it.",
-                    SWT.ICON_INFORMATION);
-            }
-        });
-
-        Label hint = new Label(bar, SWT.NONE);
-        hint.setText("Tip: drag a column onto another column's row to create a JOIN");
+        Label hint = new Label(parent, SWT.NONE);
+        hint.setText("Drag tables from the Database Navigator onto the canvas, tick the columns to select, "
+            + "and drag from one column to another to create a JOIN.");
+        hint.setLayoutData(new GridData(GridData.FILL, GridData.CENTER, true, false));
     }
 
     private void createRightPanel(Composite parent) {
@@ -205,7 +196,15 @@ public class QBEditor extends EditorPart {
         Composite composite = new Composite(parent, SWT.NONE);
         composite.setLayout(new GridLayout(1, false));
 
+        warningLabel = new Label(composite, SWT.WRAP);
+        warningLabel.setForeground(composite.getDisplay().getSystemColor(SWT.COLOR_DARK_YELLOW));
+        GridData warningData = new GridData(GridData.FILL, GridData.CENTER, true, false);
+        warningData.exclude = true;
+        warningLabel.setLayoutData(warningData);
+        warningLabel.setVisible(false);
+
         sqlPreviewText = new StyledText(composite, SWT.BORDER | SWT.MULTI | SWT.WRAP | SWT.V_SCROLL | SWT.READ_ONLY);
+        sqlPreviewText.setFont(JFaceResources.getFont(JFaceResources.TEXT_FONT));
         sqlPreviewText.setLayoutData(new GridData(GridData.FILL, GridData.FILL, true, true));
 
         Composite buttons = new Composite(composite, SWT.NONE);
@@ -282,21 +281,20 @@ public class QBEditor extends EditorPart {
     }
 
     private void warnAboutUnjoinedTables() {
-        // Shown once per editing session rather than on every keystroke/model
-        // change, so it nudges the user without becoming an obnoxious nag.
-        if (unjoinedWarningShown || queryModel.getTables().size() < 2) {
+        // Shown inline above the SQL instead of a popup: while building a query
+        // tables are routinely unjoined for a moment, so a dialog would nag.
+        if (warningLabel == null || warningLabel.isDisposed()) {
             return;
         }
-        if (!queryModel.findUnjoinedTables().isEmpty()) {
-            unjoinedWarningShown = true;
-            UIUtils.showMessageBox(
-                getSite().getShell(),
-                "Possible cartesian product",
-                "Some tables on the canvas are not connected by a JOIN - the generated query "
-                    + "will combine every row of those tables with every row of the rest, which "
-                    + "can return far more rows than you expect. Drag a connection between a "
-                    + "column of each disconnected table and its related table to fix this.",
-                SWT.ICON_WARNING);
+        boolean unjoined = queryModel.getTables().size() > 1 && !queryModel.findUnjoinedTables().isEmpty();
+        String text = unjoined
+            ? "\u26A0 Some tables are not joined - every row of them will be combined with every row of the rest."
+            : "";
+        if (!text.equals(warningLabel.getText())) {
+            warningLabel.setText(text);
+            ((GridData) warningLabel.getLayoutData()).exclude = !unjoined;
+            warningLabel.setVisible(unjoined);
+            warningLabel.getParent().layout(true, true);
         }
     }
 

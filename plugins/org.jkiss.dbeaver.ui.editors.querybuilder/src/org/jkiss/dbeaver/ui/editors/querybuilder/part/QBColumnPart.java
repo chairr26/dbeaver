@@ -16,7 +16,6 @@
  */
 package org.jkiss.dbeaver.ui.editors.querybuilder.part;
 
-import org.eclipse.draw2d.ChopboxAnchor;
 import org.eclipse.draw2d.ConnectionAnchor;
 import org.eclipse.draw2d.IFigure;
 import org.eclipse.gef.ConnectionEditPart;
@@ -27,6 +26,7 @@ import org.eclipse.gef.Request;
 import org.eclipse.gef.tools.ConnectionDragCreationTool;
 import org.jkiss.dbeaver.ui.editors.querybuilder.command.QBColumnCheckCommand;
 import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBColumnFigure;
+import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBPortAnchor;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBColumn;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBJoin;
 import org.jkiss.dbeaver.ui.editors.querybuilder.policy.QBColumnConnectionEditPolicy;
@@ -37,7 +37,7 @@ import java.util.List;
 /**
  * One column row. Implements {@link NodeEditPart} so GEF can treat it as a
  * valid endpoint for the connection the user drags out to build a JOIN - the
- * anchor is simply the row figure itself (a {@link ChopboxAnchor}), the same
+ * anchor is the row's port dot (a {@link QBPortAnchor}), following the same
  * approach org.jkiss.dbeaver.ui.editors.erd.part.AttributePart uses for its
  * (visually identical) logical-FK connections.
  */
@@ -78,6 +78,8 @@ public class QBColumnPart extends QBAbstractPart implements NodeEditPart {
     public void refreshJoins() {
         refreshSourceConnections();
         refreshTargetConnections();
+        ((QBColumnFigure) getFigure()).getPort().setConnected(
+            !getModelSourceConnections().isEmpty() || !getModelTargetConnections().isEmpty());
     }
 
     @Override
@@ -114,21 +116,21 @@ public class QBColumnPart extends QBAbstractPart implements NodeEditPart {
 
     @Override
     public ConnectionAnchor getSourceConnectionAnchor(ConnectionEditPart connection) {
-        return new ChopboxAnchor(getFigure());
+        return new QBPortAnchor((QBColumnFigure) getFigure());
     }
 
     @Override
     public ConnectionAnchor getSourceConnectionAnchor(Request request) {
-        return new ChopboxAnchor(getFigure());
+        return new QBPortAnchor((QBColumnFigure) getFigure());
     }
 
     @Override
     public ConnectionAnchor getTargetConnectionAnchor(ConnectionEditPart connection) {
-        return new ChopboxAnchor(getFigure());
+        return new QBPortAnchor((QBColumnFigure) getFigure());
     }
 
     @Override
     public ConnectionAnchor getTargetConnectionAnchor(Request request) {
-        return new ChopboxAnchor(getFigure());
+        return new QBPortAnchor((QBColumnFigure) getFigure());
     }
 }

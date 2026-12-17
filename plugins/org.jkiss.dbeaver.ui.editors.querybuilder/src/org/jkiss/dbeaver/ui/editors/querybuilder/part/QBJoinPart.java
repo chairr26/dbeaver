@@ -20,15 +20,17 @@ import org.eclipse.draw2d.ConnectionLocator;
 import org.eclipse.draw2d.IFigure;
 import org.eclipse.draw2d.MouseEvent;
 import org.eclipse.draw2d.MouseListener;
-import org.eclipse.draw2d.PolylineConnection;
 import org.eclipse.gef.EditPolicy;
 import org.eclipse.gef.editparts.AbstractConnectionEditPart;
 import org.eclipse.jface.action.Action;
 import org.eclipse.jface.action.MenuManager;
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Menu;
 import org.jkiss.dbeaver.ui.editors.querybuilder.command.QBJoinDeleteCommand;
 import org.jkiss.dbeaver.ui.editors.querybuilder.command.QBJoinTypeChangeCommand;
+import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBJoinConnection;
 import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBJoinLabelFigure;
+import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBStyle;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBJoin;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBJoinType;
 import org.jkiss.dbeaver.ui.editors.querybuilder.policy.QBJoinEditPolicy;
@@ -70,8 +72,7 @@ public class QBJoinPart extends AbstractConnectionEditPart implements PropertyCh
 
     @Override
     protected IFigure createFigure() {
-        PolylineConnection connection = new PolylineConnection();
-        connection.setLineWidth(2);
+        QBJoinConnection connection = new QBJoinConnection();
 
         labelFigure = new QBJoinLabelFigure();
         connection.add(labelFigure, new ConnectionLocator(connection, ConnectionLocator.MIDDLE));
@@ -133,7 +134,12 @@ public class QBJoinPart extends AbstractConnectionEditPart implements PropertyCh
 
     @Override
     protected void refreshVisuals() {
+        boolean keyBased = getJoin().isKeyBased();
         labelFigure.setJoinType(getJoin().getJoinType());
-        labelFigure.setKeyBased(getJoin().isKeyBased());
+        labelFigure.setKeyBased(keyBased);
+        // joins without a declared key are drawn dashed amber as a gentle hint
+        QBJoinConnection connection = (QBJoinConnection) getFigure();
+        connection.setForegroundColor(keyBased ? QBStyle.LINK : QBStyle.LINK_NO_KEY);
+        connection.setLineStyle(keyBased ? SWT.LINE_SOLID : SWT.LINE_DASH);
     }
 }

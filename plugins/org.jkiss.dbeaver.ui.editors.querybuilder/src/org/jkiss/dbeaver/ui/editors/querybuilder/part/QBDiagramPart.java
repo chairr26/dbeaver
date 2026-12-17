@@ -16,12 +16,13 @@
  */
 package org.jkiss.dbeaver.ui.editors.querybuilder.part;
 
-import org.eclipse.draw2d.FreeformLayer;
-import org.eclipse.draw2d.FreeformLayout;
+import org.eclipse.draw2d.ConnectionLayer;
 import org.eclipse.draw2d.IFigure;
-import org.eclipse.draw2d.MarginBorder;
 import org.eclipse.gef.EditPart;
 import org.eclipse.gef.EditPolicy;
+import org.eclipse.gef.LayerConstants;
+import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBCanvasFigure;
+import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBCurveRouter;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBModelObject;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBQueryModel;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBTable;
@@ -41,13 +42,23 @@ public class QBDiagramPart extends QBAbstractPart {
 
     @Override
     protected IFigure createFigure() {
-        // Must be a FreeformLayer: inside a ScalableFreeformRootEditPart a plain
-        // Figure gets zero size, so every table box would be clipped away and
-        // nothing could be dropped onto the canvas.
-        FreeformLayer figure = new FreeformLayer();
-        figure.setLayoutManager(new FreeformLayout());
-        figure.setBorder(new MarginBorder(4));
-        return figure;
+        // Must be a FreeformLayer (QBCanvasFigure is one): inside a
+        // ScalableFreeformRootEditPart a plain Figure gets zero size, so every
+        // table box would be clipped away and nothing could be dropped.
+        return new QBCanvasFigure();
+    }
+
+    @Override
+    public void activate() {
+        super.activate();
+        // all join lines (and the line shown while dragging a new one) are curves
+        ConnectionLayer connectionLayer = (ConnectionLayer) getLayer(LayerConstants.CONNECTION_LAYER);
+        connectionLayer.setConnectionRouter(new QBCurveRouter());
+    }
+
+    @Override
+    protected void refreshVisuals() {
+        ((QBCanvasFigure) getFigure()).setEmpty(getQueryModel().getTables().isEmpty());
     }
 
     public QBQueryModel getQueryModel() {

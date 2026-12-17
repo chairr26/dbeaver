@@ -16,56 +16,68 @@
  */
 package org.jkiss.dbeaver.ui.editors.querybuilder.figures;
 
-import org.eclipse.draw2d.ColorConstants;
 import org.eclipse.draw2d.Figure;
 import org.eclipse.draw2d.GridData;
 import org.eclipse.draw2d.GridLayout;
 import org.eclipse.draw2d.Label;
-import org.eclipse.draw2d.MarginBorder;
-import org.eclipse.jface.resource.JFaceResources;
+import org.eclipse.draw2d.PositionConstants;
 import org.jkiss.code.NotNull;
 import org.jkiss.dbeaver.ui.editors.erd.figures.CustomCheckBoxFigure;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBColumn;
 
+import java.util.Locale;
+
 /**
- * One row inside a {@link QBTableFigure}: a checkbox (ticked = included in the
- * generated SELECT list) + the column name + its data type, with the primary
- * key attribute shown in bold - exactly the gesture already offered by
- * org.jkiss.dbeaver.ui.editors.erd.figures.AttributeItemFigure, just repurposed
- * here for query building instead of diagram visibility. Dragging a connector
- * out of this row's right-hand anchor starts a JOIN
- * (see org.jkiss.dbeaver.ui.editors.querybuilder.policy.QBColumnConnectionEditPolicy).
+ * One column row inside a {@link QBTableFigure}:
+ * [checkbox] name (left aligned) ...... TYPE PK/FK (o)
+ * Ticking the checkbox adds the column to the SELECT list; dragging from the
+ * row (the port dot on the right shows where) starts a JOIN.
  */
 public class QBColumnFigure extends Figure {
 
     private final CustomCheckBoxFigure checkBox;
     private final Label nameLabel;
     private final Label typeLabel;
+    private final QBPortFigure port;
 
     public QBColumnFigure(@NotNull QBColumn column) {
-        GridLayout layout = new GridLayout(3, false);
-        layout.marginHeight = 2;
-        layout.marginWidth = 4;
-        layout.horizontalSpacing = 4;
+        GridLayout layout = new GridLayout(4, false);
+        layout.marginHeight = 4;
+        layout.marginWidth = 8;
+        layout.horizontalSpacing = 8;
         setLayoutManager(layout);
-        setBorder(new MarginBorder(1, 0, 1, 0));
 
         checkBox = new CustomCheckBoxFigure();
         checkBox.setSelected(column.isChecked());
-        add(checkBox);
+        add(checkBox, new GridData(GridData.BEGINNING, GridData.CENTER, false, false));
 
         nameLabel = new Label(column.getName());
-        if (column.isPrimaryKey()) {
-            // A draw2d Label has no font of its own until it is added to a
-            // canvas, so take the shared bold font from the JFace registry
-            // (owned and disposed by JFace, never by this figure).
-            nameLabel.setFont(JFaceResources.getFontRegistry().getBold(JFaceResources.DEFAULT_FONT));
-        }
+        nameLabel.setLabelAlignment(PositionConstants.LEFT);
+        nameLabel.setForegroundColor(QBStyle.COLUMN_TEXT);
         add(nameLabel, new GridData(GridData.FILL, GridData.CENTER, true, false));
 
-        typeLabel = new Label(column.getAttribute().getTypeName());
-        typeLabel.setForegroundColor(ColorConstants.gray);
-        add(typeLabel);
+        typeLabel = new Label(buildTypeText(column));
+        typeLabel.setLabelAlignment(PositionConstants.RIGHT);
+        typeLabel.setForegroundColor(QBStyle.TYPE_TEXT);
+        add(typeLabel, new GridData(GridData.END, GridData.CENTER, false, false));
+
+        port = new QBPortFigure();
+        add(port, new GridData(GridData.END, GridData.CENTER, false, false));
+    }
+
+    @NotNull
+    private static String buildTypeText(@NotNull QBColumn column) {
+        StringBuilder text = new StringBuilder();
+        String typeName = column.getAttribute().getTypeName();
+        if (typeName != null) {
+            text.append(typeName.toUpperCase(Locale.ROOT));
+        }
+        if (column.isPrimaryKey()) {
+            text.append(" PK");
+        } else if (column.isForeignKey()) {
+            text.append(" FK");
+        }
+        return text.toString();
     }
 
     @NotNull
@@ -76,5 +88,10 @@ public class QBColumnFigure extends Figure {
     @NotNull
     public Label getNameLabel() {
         return nameLabel;
+    }
+
+    @NotNull
+    public QBPortFigure getPort() {
+        return port;
     }
 }

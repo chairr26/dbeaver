@@ -85,6 +85,10 @@ public class QBColumn extends QBModelObject {
         return table.isPrimaryKeyAttribute(attribute);
     }
 
+    public boolean isForeignKey() {
+        return table.isForeignKeyAttribute(attribute);
+    }
+
     @Override
     public String toString() {
         return table.getAliasOrName() + "." + getName();

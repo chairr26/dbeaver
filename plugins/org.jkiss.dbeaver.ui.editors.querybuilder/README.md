@@ -31,8 +31,10 @@ Lite/Enterprise/Ultimate/Team editions (see the "Prior art" section below).
 - **Cartesian product warning**: if two or more tables end up on the canvas
   without any join connecting them, the editor warns once that the query will
   combine every row of one with every row of the other.
-- Entry point: right-click one or more tables/views (or a whole
-  schema/catalog) in the Database Navigator -> **Open Query Builder**.
+- Entry point: right-click any node of a connection in the Database
+  Navigator -> **Open Query Builder**. The canvas opens empty; drag in the
+  tables you need. Joins backed by a declared foreign key are created
+  automatically when a table is dropped, everything else is joined by hand.
 - "Copy" and "Open in SQL Editor" buttons on the SQL preview tab, the latter
   via `UIServiceSQL#openSQLConsole` so the generated query becomes a normal,
   saveable `.sql` script.
