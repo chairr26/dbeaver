@@ -47,8 +47,7 @@ public class QBSQLGenerator {
         SQLDialect dialect = model.getDataSource().getSQLDialect();
         StringBuilder sql = new StringBuilder();
 
-        boolean hasAggregates = model.getTables().stream()
-            .flatMap(t -> t.getCheckedColumns().stream())
+        boolean hasAggregates = model.getSelectedColumns().stream()
             .anyMatch(c -> c.getAggregateFunction() != QBAggregateFunction.NONE);
 
         appendSelect(sql, model, hasAggregates);
@@ -69,10 +68,8 @@ public class QBSQLGenerator {
             sql.append("DISTINCT ");
         }
         List<String> items = new ArrayList<>();
-        for (QBTable table : model.getTables()) {
-            for (QBColumn column : table.getCheckedColumns()) {
-                items.add(renderSelectItem(table, column));
-            }
+        for (QBColumn column : model.getSelectedColumns()) {
+            items.add(renderSelectItem(column.getTable(), column));
         }
         if (items.isEmpty()) {
             // Nothing checked yet - fall back to a sane preview instead of invalid "SELECT FROM ..."
@@ -230,11 +227,9 @@ public class QBSQLGenerator {
 
     private static void appendGroupBy(StringBuilder sql, QBQueryModel model) {
         List<String> plain = new ArrayList<>();
-        for (QBTable table : model.getTables()) {
-            for (QBColumn column : table.getCheckedColumns()) {
-                if (column.getAggregateFunction() == QBAggregateFunction.NONE) {
-                    plain.add(table.getAliasOrName() + "." + column.getName());
-                }
+        for (QBColumn column : model.getSelectedColumns()) {
+            if (column.getAggregateFunction() == QBAggregateFunction.NONE) {
+                plain.add(column.getTable().getAliasOrName() + "." + column.getName());
             }
         }
         if (!plain.isEmpty()) {

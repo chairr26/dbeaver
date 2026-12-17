@@ -38,6 +38,8 @@ import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBQueryModel;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBTable;
 import org.jkiss.utils.CommonUtils;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -57,6 +59,10 @@ public class QBFieldsPanel extends Composite {
     private final Composite stackHolder;
     private final Label emptyLabel;
     private final Table grid;
+    /** Columns currently shown in the grid, in display order. */
+    private final List<QBColumn> shownColumns = new ArrayList<>();
+    private boolean rebuilding;
+    private boolean reorderPending;
 
     public QBFieldsPanel(
         @NotNull Composite parent,
@@ -72,7 +78,7 @@ public class QBFieldsPanel extends Composite {
         setLayout(layout);
 
         Label title = new Label(this, SWT.NONE);
-        title.setText("Result columns  -  click a column header to rename it, aggregate it or remove it");
+        title.setText("Result columns  -  drag a header left or right to change the order, click it to rename, aggregate or remove");
 
         stackHolder = new Composite(this, SWT.NONE);
         stackHolder.setLayoutData(new GridData(GridData.FILL, GridData.FILL, true, true));
@@ -93,23 +99,49 @@ public class QBFieldsPanel extends Composite {
         if (grid.isDisposed()) {
             return;
         }
+        rebuilding = true;
         grid.setRedraw(false);
         try {
             for (TableColumn column : grid.getColumns()) {
                 column.dispose();
             }
-            int count = 0;
-            for (QBTable table : model.getTables()) {
-                for (QBColumn column : table.getCheckedColumns()) {
-                    addGridColumn(table, column);
-                    count++;
-                }
+            shownColumns.clear();
+            shownColumns.addAll(model.getSelectedColumns());
+            for (QBColumn column : shownColumns) {
+                addGridColumn(column.getTable(), column);
             }
-            stack.topControl = count == 0 ? emptyLabel : grid;
+            stack.topControl = shownColumns.isEmpty() ? emptyLabel : grid;
             stackHolder.layout();
         } finally {
             grid.setRedraw(true);
+            rebuilding = false;
         }
+    }
+
+    /**
+     * SWT sends one Move event per shifted header, so the new order is read
+     * once, after the drag has finished, and applied as one undoable step.
+     */
+    private void scheduleReorder() {
+        if (rebuilding || reorderPending) {
+            return;
+        }
+        reorderPending = true;
+        getDisplay().asyncExec(() -> {
+            reorderPending = false;
+            if (grid.isDisposed()) {
+                return;
+            }
+            int[] order = grid.getColumnOrder();
+            List<QBColumn> newOrder = new ArrayList<>(order.length);
+            for (int index : order) {
+                newOrder.add(shownColumns.get(index));
+            }
+            if (!newOrder.equals(shownColumns)) {
+                commandStack.get().execute(new QBValueChangeCommand<>(
+                    "Reorder result columns", new ArrayList<>(shownColumns), newOrder, model::setSelectOrder));
+            }
+        });
     }
 
     private void addGridColumn(@NotNull QBTable table, @NotNull QBColumn column) {
@@ -119,6 +151,8 @@ public class QBFieldsPanel extends Composite {
             + "  (" + CommonUtils.notEmpty(column.getAttribute().getTypeName()) + ")");
         gridColumn.pack();
         gridColumn.setWidth(Math.max(gridColumn.getWidth() + 16, 120));
+        gridColumn.setMoveable(true);
+        gridColumn.addListener(SWT.Move, e -> scheduleReorder());
         gridColumn.addListener(SWT.Selection, e -> showColumnMenu(column));
     }
 

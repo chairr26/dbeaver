@@ -39,6 +39,8 @@ public class QBQueryModel extends QBModelObject {
     private final List<QBJoin> joins = new ArrayList<>();
     private final List<QBCondition> conditions = new ArrayList<>();
     private final List<QBOrderItem> orderItems = new ArrayList<>();
+    /** SELECT list order: columns in the order they were ticked, or as rearranged by the user. */
+    private final List<QBColumn> selectOrder = new ArrayList<>();
     private boolean distinct;
     private Integer limit;
 
@@ -200,5 +202,27 @@ public class QBQueryModel extends QBModelObject {
         }
         result.removeAll(reachable);
         return result;
+    }
+
+    /**
+     * Checked columns of all tables, in SELECT order. Newly ticked columns go
+     * to the end; unticked columns and columns of removed tables drop out.
+     */
+    @NotNull
+    public List<QBColumn> getSelectedColumns() {
+        selectOrder.removeIf(c -> !c.isChecked() || !tables.contains(c.getTable()));
+        for (QBTable table : tables) {
+            for (QBColumn column : table.getCheckedColumns()) {
+                if (!selectOrder.contains(column)) {
+                    selectOrder.add(column);
+                }
+            }
+        }
+        return new ArrayList<>(selectOrder);
+    }
+
+    public void setSelectOrder(@NotNull List<QBColumn> order) {
+        selectOrder.clear();
+        selectOrder.addAll(order);
     }
 }
