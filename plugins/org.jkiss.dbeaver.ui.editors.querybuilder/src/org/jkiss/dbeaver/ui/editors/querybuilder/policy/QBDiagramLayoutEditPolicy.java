@@ -64,8 +64,10 @@ public class QBDiagramLayoutEditPolicy extends XYLayoutEditPolicy {
     protected Command getCreateCommand(CreateRequest request) {
         QBQueryModel model = ((QBDiagramPart) getHost()).getQueryModel();
         Object newObject = request.getNewObject();
+        // getConstraintFor() turns the mouse position into canvas coordinates,
+        // taking zoom and scrolling into account
         Point location = request.getLocation() != null
-            ? request.getLocation().getCopy()
+            ? ((Rectangle) getConstraintFor(request)).getLocation()
             : new Point(20, 20);
 
         if (newObject instanceof DBSEntity entity) {

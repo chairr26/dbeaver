@@ -20,10 +20,14 @@ import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.gef.DefaultEditDomain;
 import org.eclipse.gef.EditDomain;
 import org.eclipse.gef.GraphicalViewer;
+import org.eclipse.gef.MouseWheelHandler;
+import org.eclipse.gef.MouseWheelZoomHandler;
 import org.eclipse.gef.commands.CommandStack;
 import org.eclipse.gef.commands.CommandStackEvent;
 import org.eclipse.gef.commands.CommandStackEventListener;
 import org.eclipse.gef.editparts.ScalableFreeformRootEditPart;
+import org.eclipse.gef.editparts.ZoomManager;
+import org.eclipse.gef.tools.PanningSelectionTool;
 import org.eclipse.jface.resource.JFaceResources;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
@@ -31,6 +35,8 @@ import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.custom.SashForm;
 import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.dnd.TextTransfer;
+import org.eclipse.swt.events.KeyAdapter;
+import org.eclipse.swt.events.KeyEvent;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.layout.GridData;
@@ -53,6 +59,8 @@ import org.jkiss.dbeaver.ui.editors.querybuilder.dnd.TableDropTargetListener;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBQueryModel;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBTable;
 import org.jkiss.dbeaver.ui.editors.querybuilder.sql.QBSQLGenerator;
+
+import java.util.List;
 
 /**
  * The Visual Query Builder editor: a GEF canvas on the left (tables, columns
@@ -77,6 +85,10 @@ public class QBEditor extends EditorPart {
     private Spinner limitSpinner;
     private Label warningLabel;
     private QBFieldsPanel fieldsPanel;
+    private ZoomManager zoomManager;
+    private Label zoomLabel;
+
+    private static final double[] ZOOM_LEVELS = {0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0};
 
     @Override
     public void init(IEditorSite site, IEditorInput input) throws PartInitException {
@@ -111,7 +123,8 @@ public class QBEditor extends EditorPart {
         Composite canvasComposite = new Composite(parent, SWT.NONE);
         canvasComposite.setLayout(new GridLayout(1, false));
 
-        createToolbar(canvasComposite);
+        Composite toolbar = new Composite(canvasComposite, SWT.NONE);
+        toolbar.setLayoutData(new GridData(GridData.FILL, GridData.CENTER, true, false));
 
         // canvas on top, result columns strip underneath
         SashForm canvasSash = new SashForm(canvasComposite, SWT.VERTICAL);
@@ -125,7 +138,10 @@ public class QBEditor extends EditorPart {
         fieldsPanel = new QBFieldsPanel(canvasSash, queryModel, () -> viewer.getEditDomain().getCommandStack());
         canvasSash.setWeights(78, 22);
 
-        viewer.setRootEditPart(new ScalableFreeformRootEditPart());
+        ScalableFreeformRootEditPart rootEditPart = new ScalableFreeformRootEditPart();
+        viewer.setRootEditPart(rootEditPart);
+        setupZoomAndPanning(editDomain, rootEditPart.getZoomManager());
+        createToolbar(toolbar);
         viewer.setEditPartFactory(new QBEditPartFactory());
         viewer.setContents(queryModel);
         viewer.addDropTargetListener(new TableDropTargetListener(viewer));
@@ -142,11 +158,66 @@ public class QBEditor extends EditorPart {
         });
     }
 
+    private void setupZoomAndPanning(EditDomain editDomain, ZoomManager zoom) {
+        zoomManager = zoom;
+        zoomManager.setZoomLevels(ZOOM_LEVELS);
+        zoomManager.setZoomLevelContributions(List.of(ZoomManager.FIT_ALL));
+        zoomManager.setZoomAnimationStyle(ZoomManager.ANIMATE_NEVER);
+
+        // Ctrl + mouse wheel zooms
+        viewer.setProperty(MouseWheelHandler.KeyGenerator.getKey(SWT.MOD1), MouseWheelZoomHandler.SINGLETON);
+        // Ctrl + "+" / "-" / "0" zoom in, out and back to 100%
+        viewer.getControl().addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if ((e.stateMask & SWT.MOD1) == 0) {
+                    return;
+                }
+                if (e.character == '+' || e.character == '=' || e.keyCode == SWT.KEYPAD_ADD) {
+                    zoomManager.zoomIn();
+                } else if (e.character == '-' || e.keyCode == SWT.KEYPAD_SUBTRACT) {
+                    zoomManager.zoomOut();
+                } else if (e.character == '0' || e.keyCode == SWT.KEYPAD_0) {
+                    zoomManager.setZoom(1.0);
+                }
+            }
+        });
+        // hold Space and drag to move around the canvas
+        editDomain.setDefaultTool(new PanningSelectionTool());
+        editDomain.loadDefaultTool();
+    }
+
     private void createToolbar(Composite parent) {
-        Label hint = new Label(parent, SWT.NONE);
-        hint.setText("Drag tables from the Database Navigator onto the canvas, tick the columns to select, "
-            + "and drag from one column to another to create a JOIN.");
+        GridLayout layout = new GridLayout(6, false);
+        layout.marginWidth = 0;
+        layout.marginHeight = 2;
+        layout.horizontalSpacing = 6;
+        parent.setLayout(layout);
+
+        Label hint = new Label(parent, SWT.WRAP);
+        hint.setText("Drag tables from the Database Navigator, tick columns, drag between columns to JOIN. "
+            + "Ctrl + mouse wheel zooms, Space + drag moves the canvas.");
         hint.setLayoutData(new GridData(GridData.FILL, GridData.CENTER, true, false));
+
+        new QBPillButton(parent, "\u2212", null, false, zoomManager::zoomOut);
+        zoomLabel = new Label(parent, SWT.CENTER);
+        GridData zoomLabelData = new GridData(GridData.CENTER, GridData.CENTER, false, false);
+        zoomLabelData.widthHint = 48;
+        zoomLabel.setLayoutData(zoomLabelData);
+        zoomLabel.setToolTipText("Click to reset to 100%");
+        zoomLabel.addListener(SWT.MouseUp, e -> zoomManager.setZoom(1.0));
+        new QBPillButton(parent, "+", null, false, zoomManager::zoomIn);
+        new QBPillButton(parent, "100%", null, false, () -> zoomManager.setZoom(1.0));
+        new QBPillButton(parent, "Fit all", null, false, () -> zoomManager.setZoomAsText(ZoomManager.FIT_ALL));
+
+        zoomManager.addZoomListener(zoom -> updateZoomLabel());
+        updateZoomLabel();
+    }
+
+    private void updateZoomLabel() {
+        if (zoomLabel != null && !zoomLabel.isDisposed()) {
+            zoomLabel.setText(Math.round(zoomManager.getZoom() * 100) + "%");
+        }
     }
 
     private void createRightPanel(Composite parent) {
