@@ -29,6 +29,7 @@ import org.eclipse.draw2d.geometry.Rectangle;
 import org.eclipse.jface.resource.JFaceResources;
 import org.eclipse.swt.SWT;
 import org.jkiss.code.NotNull;
+import org.jkiss.code.Nullable;
 
 /**
  * A table on the canvas, drawn as a rounded card: colored header with the
@@ -40,6 +41,7 @@ public class QBTableFigure extends Figure {
 
     private final Figure header;
     private final Label titleLabel;
+    private final QBAliasPillFigure aliasPill;
     private final QBCloseButtonFigure closeButton;
     private final Figure columnsPane;
 
@@ -57,7 +59,16 @@ public class QBTableFigure extends Figure {
         titleLabel.setForegroundColor(QBStyle.HEADER_TEXT);
         titleLabel.setFont(JFaceResources.getFontRegistry().getBold(JFaceResources.DEFAULT_FONT));
         titleLabel.setLabelAlignment(PositionConstants.LEFT);
-        header.add(titleLabel, BorderLayout.CENTER);
+
+        Figure titleRow = new Figure();
+        ToolbarLayout titleLayout = new ToolbarLayout(true);
+        titleLayout.setSpacing(8);
+        titleLayout.setMinorAlignment(ToolbarLayout.ALIGN_CENTER);
+        titleRow.setLayoutManager(titleLayout);
+        titleRow.add(titleLabel);
+        aliasPill = new QBAliasPillFigure();
+        titleRow.add(aliasPill);
+        header.add(titleRow, BorderLayout.CENTER);
         closeButton = new QBCloseButtonFigure(QBStyle.HEADER_CLOSE_BG, QBStyle.HEADER_TEXT);
         header.add(closeButton, BorderLayout.RIGHT);
         add(header);
@@ -104,8 +115,18 @@ public class QBTableFigure extends Figure {
         g.drawRoundRectangle(card, arc, arc);
     }
 
-    public void setTitle(@NotNull String title) {
+    /**
+     * @param alias the alias to show next to the name, or null when the table
+     *              is used under its own name
+     */
+    public void setTitle(@NotNull String title, @Nullable String alias) {
         titleLabel.setText(title);
+        aliasPill.setAlias(alias);
+    }
+
+    @NotNull
+    public IFigure getAliasButton() {
+        return aliasPill;
     }
 
     @NotNull

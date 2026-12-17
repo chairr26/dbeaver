@@ -42,14 +42,15 @@ public class QBPortAnchor extends AbstractConnectionAnchor {
 
     @Override
     public Point getLocation(Point reference) {
+        // the line ends exactly in the middle of the port dot
+        Rectangle portBounds = row.getPort().getBounds();
+        Point portCenter = new Point(portBounds.x + QBPortFigure.CENTER, portBounds.y + portBounds.height / 2);
+        row.getPort().translateToAbsolute(portCenter);
         Rectangle r = getAbsoluteBounds();
-        int y = r.y + r.height / 2;
         if (reference.x >= r.x) {
-            Rectangle port = row.getPort().getBounds().getCopy();
-            row.getPort().translateToAbsolute(port);
-            return new Point(port.x + port.width / 2 - 1, y);
+            return portCenter;
         }
-        return new Point(r.x, y);
+        return new Point(r.x, portCenter.y);
     }
 
     private Rectangle getAbsoluteBounds() {

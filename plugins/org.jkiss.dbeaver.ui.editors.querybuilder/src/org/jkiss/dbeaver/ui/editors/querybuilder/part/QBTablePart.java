@@ -23,13 +23,17 @@ import org.eclipse.draw2d.geometry.Point;
 import org.eclipse.draw2d.geometry.Rectangle;
 import org.eclipse.gef.EditPart;
 import org.eclipse.gef.EditPolicy;
+import org.eclipse.jface.dialogs.InputDialog;
+import org.eclipse.jface.window.Window;
 import org.jkiss.dbeaver.ui.editors.querybuilder.command.QBTableRemoveCommand;
+import org.jkiss.dbeaver.ui.editors.querybuilder.command.QBValueChangeCommand;
 import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBTableFigure;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBColumn;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBTable;
 import org.jkiss.dbeaver.ui.editors.querybuilder.policy.QBTableEditPolicy;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * The box for one {@link QBTable} - title bar plus one {@link QBColumnPart}
@@ -38,6 +42,8 @@ import java.util.List;
  * {@code QBTableMoveCommand} through {@link QBDiagramPart}'s XY layout policy.
  */
 public class QBTablePart extends QBAbstractPart {
+
+    private static final Pattern ALIAS_PATTERN = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
     @Override
     protected IFigure createFigure() {
@@ -50,7 +56,50 @@ public class QBTablePart extends QBAbstractPart {
                 me.consume();
             }
         });
+        figure.getAliasButton().addMouseListener(new MouseListener.Stub() {
+            @Override
+            public void mousePressed(MouseEvent me) {
+                me.consume();
+                editAlias();
+            }
+        });
         return figure;
+    }
+
+    private void editAlias() {
+        QBTable table = getTable();
+        String entityName = table.getEntity().getName();
+        InputDialog dialog = new InputDialog(
+            getViewer().getControl().getShell(),
+            "Table alias",
+            "Alias for " + entityName + " (leave empty to use the table name):",
+            table.getAliasOrName().equals(entityName) ? "" : table.getAliasOrName(),
+            this::validateAlias);
+        if (dialog.open() != Window.OK) {
+            return;
+        }
+        String newAlias = dialog.getValue().trim();
+        if (newAlias.isEmpty()) {
+            newAlias = entityName;
+        }
+        if (!newAlias.equals(table.getAlias())) {
+            getViewer().getEditDomain().getCommandStack().execute(
+                new QBValueChangeCommand<>("Change table alias", table.getAlias(), newAlias, table::setAlias));
+        }
+    }
+
+    private String validateAlias(String text) {
+        String alias = text.trim();
+        String candidate = alias.isEmpty() ? getTable().getEntity().getName() : alias;
+        if (!alias.isEmpty() && !ALIAS_PATTERN.matcher(alias).matches()) {
+            return "Use letters, digits and underscores only, starting with a letter or underscore";
+        }
+        for (QBTable other : getQueryModel().getTables()) {
+            if (other != getTable() && other.getAliasOrName().equalsIgnoreCase(candidate)) {
+                return "\"" + candidate + "\" is already used by another table on the canvas";
+            }
+        }
+        return null;
     }
 
     public QBTable getTable() {
@@ -69,7 +118,10 @@ public class QBTablePart extends QBAbstractPart {
 
     @Override
     protected void refreshVisuals() {
-        ((QBTableFigure) getFigure()).setTitle(getTable().getAliasOrName());
+        QBTable table = getTable();
+        String entityName = table.getEntity().getName();
+        String alias = table.getAliasOrName().equals(entityName) ? null : table.getAliasOrName();
+        ((QBTableFigure) getFigure()).setTitle(entityName, alias);
         Point location = getTable().getLocation();
         Rectangle bounds = new Rectangle(location.x, location.y, -1, -1);
         ((org.eclipse.gef.GraphicalEditPart) getParent()).setLayoutConstraint(this, getFigure(), bounds);

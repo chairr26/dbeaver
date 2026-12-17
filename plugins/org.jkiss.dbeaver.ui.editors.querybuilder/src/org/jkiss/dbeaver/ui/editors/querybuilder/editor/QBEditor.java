@@ -30,6 +30,7 @@ import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.custom.SashForm;
 import org.eclipse.swt.custom.StyledText;
+import org.eclipse.swt.dnd.TextTransfer;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.layout.GridData;
@@ -44,6 +45,8 @@ import org.jkiss.dbeaver.model.DBPDataSource;
 import org.jkiss.dbeaver.model.struct.DBSEntity;
 import org.jkiss.dbeaver.runtime.DBWorkbench;
 import org.jkiss.dbeaver.runtime.ui.UIServiceSQL;
+import org.jkiss.dbeaver.ui.DBeaverIcons;
+import org.jkiss.dbeaver.ui.UIIcon;
 import org.jkiss.dbeaver.ui.UIUtils;
 import org.jkiss.dbeaver.ui.editors.querybuilder.command.QBTableAddCommand;
 import org.jkiss.dbeaver.ui.editors.querybuilder.dnd.TableDropTargetListener;
@@ -73,6 +76,7 @@ public class QBEditor extends EditorPart {
     private Button distinctButton;
     private Spinner limitSpinner;
     private Label warningLabel;
+    private QBFieldsPanel fieldsPanel;
 
     @Override
     public void init(IEditorSite site, IEditorInput input) throws PartInitException {
@@ -109,11 +113,17 @@ public class QBEditor extends EditorPart {
 
         createToolbar(canvasComposite);
 
+        // canvas on top, result columns strip underneath
+        SashForm canvasSash = new SashForm(canvasComposite, SWT.VERTICAL);
+        canvasSash.setLayoutData(new GridData(GridData.FILL, GridData.FILL, true, true));
+
         EditDomain editDomain = new DefaultEditDomain(null);
         viewer = new QBGraphicalViewer(this);
-        viewer.createControl(canvasComposite);
-        viewer.getControl().setLayoutData(new GridData(GridData.FILL, GridData.FILL, true, true));
+        viewer.createControl(canvasSash);
         editDomain.addViewer(viewer);
+
+        fieldsPanel = new QBFieldsPanel(canvasSash, queryModel, () -> viewer.getEditDomain().getCommandStack());
+        canvasSash.setWeights(78, 22);
 
         viewer.setRootEditPart(new ScalableFreeformRootEditPart());
         viewer.setEditPartFactory(new QBEditPartFactory());
@@ -208,25 +218,19 @@ public class QBEditor extends EditorPart {
         sqlPreviewText.setLayoutData(new GridData(GridData.FILL, GridData.FILL, true, true));
 
         Composite buttons = new Composite(composite, SWT.NONE);
-        buttons.setLayout(new GridLayout(2, false));
+        buttons.setLayoutData(new GridData(GridData.END, GridData.CENTER, true, false));
+        GridLayout buttonsLayout = new GridLayout(2, false);
+        buttonsLayout.marginWidth = 0;
+        buttonsLayout.horizontalSpacing = 8;
+        buttons.setLayout(buttonsLayout);
 
-        Button copyButton = new Button(buttons, SWT.PUSH);
-        copyButton.setText("Copy");
-        copyButton.addSelectionListener(new SelectionAdapter() {
-            @Override
-            public void widgetSelected(SelectionEvent e) {
-                UIUtils.setClipboardContents(getSite().getShell().getDisplay(), org.eclipse.swt.dnd.TextTransfer.getInstance(), sqlPreviewText.getText());
-            }
+        QBPillButton[] copyButton = new QBPillButton[1];
+        copyButton[0] = new QBPillButton(buttons, "Copy SQL", DBeaverIcons.getImage(UIIcon.COPY), false, () -> {
+            UIUtils.setClipboardContents(
+                getSite().getShell().getDisplay(), TextTransfer.getInstance(), sqlPreviewText.getText());
+            copyButton[0].flashText("Copied!");
         });
-
-        Button openInEditorButton = new Button(buttons, SWT.PUSH);
-        openInEditorButton.setText("Open in SQL Editor");
-        openInEditorButton.addSelectionListener(new SelectionAdapter() {
-            @Override
-            public void widgetSelected(SelectionEvent e) {
-                openInSQLEditor();
-            }
-        });
+        new QBPillButton(buttons, "Open in SQL Editor  \u2192", null, true, this::openInSQLEditor);
 
         return composite;
     }
@@ -265,6 +269,9 @@ public class QBEditor extends EditorPart {
 
     private void refreshAll() {
         refreshSQLPreview();
+        if (fieldsPanel != null && !fieldsPanel.isDisposed()) {
+            fieldsPanel.rebuild();
+        }
         if (wherePanel != null && !wherePanel.isDisposed()) {
             wherePanel.rebuild();
         }

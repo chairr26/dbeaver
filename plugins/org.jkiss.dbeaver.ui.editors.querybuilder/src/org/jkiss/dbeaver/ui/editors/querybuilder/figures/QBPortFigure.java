@@ -30,8 +30,12 @@ public class QBPortFigure extends Figure {
 
     private boolean connected;
 
+    /** Port size; the ring and the inner dot are both centred on SIZE / 2. */
+    public static final int SIZE = 13;
+    public static final int CENTER = SIZE / 2;
+
     public QBPortFigure() {
-        setPreferredSize(new Dimension(12, 12));
+        setPreferredSize(new Dimension(SIZE, SIZE));
     }
 
     public void setConnected(boolean connected) {
@@ -43,8 +47,12 @@ public class QBPortFigure extends Figure {
 
     @Override
     protected void paintFigure(Graphics g) {
-        Rectangle r = getBounds().getCopy();
-        Rectangle circle = new Rectangle(r.x + 1, r.y + 1, 9, 9);
+        Rectangle r = getBounds();
+        int cx = r.x + CENTER;
+        int cy = r.y + r.height / 2;
+        // drawOval(w) covers w + 1 pixels and fillOval(w) covers w pixels, so
+        // these two are pixel-exact concentric circles around (cx, cy)
+        Rectangle circle = new Rectangle(cx - 5, cy - 5, 10, 10);
         g.setAntialias(SWT.ON);
         g.setBackgroundColor(QBStyle.CARD_BG);
         g.fillOval(circle);
@@ -53,7 +61,7 @@ public class QBPortFigure extends Figure {
         g.drawOval(circle);
         if (connected) {
             g.setBackgroundColor(QBStyle.LINK);
-            g.fillOval(new Rectangle(circle.x + 3, circle.y + 3, 4, 4));
+            g.fillOval(new Rectangle(cx - 2, cy - 2, 5, 5));
         }
     }
 }
