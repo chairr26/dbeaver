@@ -22,8 +22,8 @@ import org.eclipse.draw2d.GridData;
 import org.eclipse.draw2d.GridLayout;
 import org.eclipse.draw2d.Label;
 import org.eclipse.draw2d.MarginBorder;
+import org.eclipse.jface.resource.JFaceResources;
 import org.jkiss.code.NotNull;
-import org.jkiss.dbeaver.ui.UIUtils;
 import org.jkiss.dbeaver.ui.editors.erd.figures.CustomCheckBoxFigure;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBColumn;
 
@@ -56,9 +56,10 @@ public class QBColumnFigure extends Figure {
 
         nameLabel = new Label(column.getName());
         if (column.isPrimaryKey()) {
-            // UIUtils keeps a shared, auto-disposed registry of derived fonts -
-            // safe to call repeatedly, unlike creating an SWT Font by hand here.
-            nameLabel.setFont(UIUtils.makeBoldFont(nameLabel.getFont()));
+            // A draw2d Label has no font of its own until it is added to a
+            // canvas, so take the shared bold font from the JFace registry
+            // (owned and disposed by JFace, never by this figure).
+            nameLabel.setFont(JFaceResources.getFontRegistry().getBold(JFaceResources.DEFAULT_FONT));
         }
         add(nameLabel, new GridData(GridData.FILL, GridData.CENTER, true, false));
 
