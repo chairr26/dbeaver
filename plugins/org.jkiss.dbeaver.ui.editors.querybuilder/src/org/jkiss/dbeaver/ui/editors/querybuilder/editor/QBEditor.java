@@ -249,13 +249,19 @@ public class QBEditor extends EditorPart {
 
     private void loadInitialEntities() {
         QBEditorInput input = (QBEditorInput) getEditorInput();
-        int offset = 0;
+        // Lay the initial tables out in a grid so they don't pile on top of
+        // each other when a whole schema was opened at once.
+        int index = 0;
         for (DBSEntity entity : input.getInitialEntities()) {
+            int x = 20 + (index % 4) * 260;
+            int y = 20 + (index / 4) * 320;
             QBTableAddCommand command = new QBTableAddCommand(
-                queryModel, entity, new org.eclipse.draw2d.geometry.Point(20 + offset, 20 + offset));
+                queryModel, entity, new org.eclipse.draw2d.geometry.Point(x, y));
             viewer.getEditDomain().getCommandStack().execute(command);
-            offset += 32;
+            index++;
         }
+        // Opening the editor is not an undoable user action.
+        viewer.getEditDomain().getCommandStack().flush();
     }
 
     private void refreshAll() {

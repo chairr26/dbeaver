@@ -16,15 +16,18 @@
  */
 package org.jkiss.dbeaver.ui.editors.querybuilder.part;
 
-import org.eclipse.draw2d.Figure;
+import org.eclipse.draw2d.FreeformLayer;
 import org.eclipse.draw2d.FreeformLayout;
 import org.eclipse.draw2d.IFigure;
 import org.eclipse.draw2d.MarginBorder;
+import org.eclipse.gef.EditPart;
 import org.eclipse.gef.EditPolicy;
+import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBModelObject;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBQueryModel;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBTable;
 import org.jkiss.dbeaver.ui.editors.querybuilder.policy.QBDiagramLayoutEditPolicy;
 
+import java.beans.PropertyChangeEvent;
 import java.util.List;
 
 /**
@@ -38,7 +41,10 @@ public class QBDiagramPart extends QBAbstractPart {
 
     @Override
     protected IFigure createFigure() {
-        Figure figure = new Figure();
+        // Must be a FreeformLayer: inside a ScalableFreeformRootEditPart a plain
+        // Figure gets zero size, so every table box would be clipped away and
+        // nothing could be dropped onto the canvas.
+        FreeformLayer figure = new FreeformLayer();
         figure.setLayoutManager(new FreeformLayout());
         figure.setBorder(new MarginBorder(4));
         return figure;
@@ -56,5 +62,25 @@ public class QBDiagramPart extends QBAbstractPart {
     @Override
     protected void createEditPolicies() {
         installEditPolicy(EditPolicy.LAYOUT_ROLE, new QBDiagramLayoutEditPolicy());
+    }
+
+    @Override
+    public void propertyChange(PropertyChangeEvent evt) {
+        super.propertyChange(evt);
+        if (QBModelObject.PROP_CHILD.equals(evt.getPropertyName())) {
+            // Joins live in the query model but are drawn from the column parts
+            // at their ends, so those parts must be told to re-read them.
+            refreshJoinConnections();
+        }
+    }
+
+    private void refreshJoinConnections() {
+        for (Object tablePart : getChildren()) {
+            for (Object columnPart : ((EditPart) tablePart).getChildren()) {
+                if (columnPart instanceof QBColumnPart part) {
+                    part.refreshJoins();
+                }
+            }
+        }
     }
 }

@@ -26,6 +26,9 @@ import org.jkiss.dbeaver.model.struct.DBSEntityAttributeRef;
 import org.jkiss.dbeaver.model.struct.rdb.DBSTableForeignKey;
 import org.jkiss.utils.CommonUtils;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Checks whether a pair of columns that the user just connected on the canvas
  * actually corresponds to a declared (or virtual) foreign key / primary key
@@ -87,6 +90,65 @@ public final class QBKeyUtils {
             log.debug("Can't resolve foreign keys for " + fkSide.getTable().getEntity().getName(), e);
         }
         return false;
+    }
+
+    /**
+     * Builds the joins implied by foreign keys declared between a table that is
+     * being added to the canvas and the tables already on it, in both
+     * directions, so declared relationships are joined automatically while
+     * everything else stays a manual drag. Only one join is created per table
+     * pair (the first matching foreign key, on its first column), matching what
+     * the canvas can show; the user can still change or delete it.
+     */
+    @NotNull
+    public static List<QBJoin> findForeignKeyJoins(
+        @NotNull DBRProgressMonitor monitor,
+        @NotNull QBTable newTable,
+        @NotNull List<QBTable> existingTables
+    ) {
+        List<QBJoin> result = new ArrayList<>();
+        for (QBTable other : existingTables) {
+            if (other == newTable || other.getEntity() == newTable.getEntity()) {
+                continue;
+            }
+            QBJoin join = findForeignKeyJoin(monitor, newTable, other);
+            if (join == null) {
+                join = findForeignKeyJoin(monitor, other, newTable);
+            }
+            if (join != null) {
+                result.add(join);
+            }
+        }
+        return result;
+    }
+
+    private static QBJoin findForeignKeyJoin(
+        @NotNull DBRProgressMonitor monitor,
+        @NotNull QBTable fkTable,
+        @NotNull QBTable pkTable
+    ) {
+        try {
+            for (DBSEntityAssociation assoc : CommonUtils.safeCollection(fkTable.getEntity().getAssociations(monitor))) {
+                if (!(assoc instanceof DBSTableForeignKey fk) || fk.getAssociatedEntity() != pkTable.getEntity()) {
+                    continue;
+                }
+                for (DBSEntityAttributeRef ref : CommonUtils.safeList(fk.getAttributeReferences(monitor))) {
+                    if (!(ref instanceof org.jkiss.dbeaver.model.struct.rdb.DBSTableForeignKeyColumn fkCol)) {
+                        continue;
+                    }
+                    QBColumn fkColumn = fkCol.getAttribute() == null ? null : fkTable.getColumn(fkCol.getAttribute());
+                    QBColumn pkColumn = fkCol.getReferencedColumn() == null ? null : pkTable.getColumn(fkCol.getReferencedColumn());
+                    if (fkColumn != null && pkColumn != null) {
+                        QBJoin join = new QBJoin(fkTable, pkTable, fkColumn, pkColumn);
+                        join.setKeyBased(true);
+                        return join;
+                    }
+                }
+            }
+        } catch (DBException e) {
+            log.debug("Can't resolve foreign keys for " + fkTable.getEntity().getName(), e);
+        }
+        return null;
     }
 
     /**

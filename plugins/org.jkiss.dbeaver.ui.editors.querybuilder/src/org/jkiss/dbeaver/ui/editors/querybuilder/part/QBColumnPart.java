@@ -71,6 +71,15 @@ public class QBColumnPart extends QBAbstractPart implements NodeEditPart {
         return new ConnectionDragCreationTool();
     }
 
+    /**
+     * Re-reads the joins that start or end at this column (called by
+     * {@link QBDiagramPart} whenever joins are added or removed).
+     */
+    public void refreshJoins() {
+        refreshSourceConnections();
+        refreshTargetConnections();
+    }
+
     @Override
     protected void createEditPolicies() {
         installEditPolicy(EditPolicy.GRAPHICAL_NODE_ROLE, new QBColumnConnectionEditPolicy());

@@ -24,10 +24,14 @@ import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.runtime.DBRProgressMonitor;
 import org.jkiss.dbeaver.model.struct.DBSEntity;
 import org.jkiss.dbeaver.ui.UIUtils;
+import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBJoin;
+import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBKeyUtils;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBQueryModel;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBTable;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Drops a table/view onto the canvas - either dragged from the Database
@@ -42,6 +46,7 @@ public class QBTableAddCommand extends Command {
     private final DBSEntity entity;
     private final Point location;
     private QBTable table;
+    private final List<QBJoin> autoJoins = new ArrayList<>();
 
     public QBTableAddCommand(@NotNull QBQueryModel model, @NotNull DBSEntity entity, @NotNull Point location) {
         super("Add table");
@@ -63,25 +68,38 @@ public class QBTableAddCommand extends Command {
                 // ignore - user cancelled
             }
         }
-        model.addTable(table);
+        addToModel();
     }
 
     private void loadColumns(DBRProgressMonitor monitor) {
         try {
             table.loadColumns(monitor);
+            // Declared foreign keys to/from tables already on the canvas are
+            // joined right away; anything else is left for the user to drag.
+            autoJoins.addAll(QBKeyUtils.findForeignKeyJoins(monitor, table, new ArrayList<>(model.getTables())));
         } catch (DBException e) {
             log.error("Error loading attributes of " + entity.getName(), e);
         }
     }
 
+    private void addToModel() {
+        model.addTable(table);
+        for (QBJoin join : autoJoins) {
+            if (model.findJoinBetween(join.getSourceTable(), join.getTargetTable()) == null) {
+                model.addJoin(join);
+            }
+        }
+    }
+
     @Override
     public void undo() {
+        // removeTable() also drops every join that touches the table
         model.removeTable(table);
     }
 
     @Override
     public void redo() {
-        model.addTable(table);
+        addToModel();
     }
 
     @NotNull
