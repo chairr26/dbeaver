@@ -20,9 +20,11 @@ import org.eclipse.draw2d.ChopboxAnchor;
 import org.eclipse.draw2d.ConnectionAnchor;
 import org.eclipse.draw2d.IFigure;
 import org.eclipse.gef.ConnectionEditPart;
+import org.eclipse.gef.DragTracker;
 import org.eclipse.gef.EditPolicy;
 import org.eclipse.gef.NodeEditPart;
 import org.eclipse.gef.Request;
+import org.eclipse.gef.tools.ConnectionDragCreationTool;
 import org.jkiss.dbeaver.ui.editors.querybuilder.command.QBColumnCheckCommand;
 import org.jkiss.dbeaver.ui.editors.querybuilder.figures.QBColumnFigure;
 import org.jkiss.dbeaver.ui.editors.querybuilder.model.QBColumn;
@@ -58,6 +60,15 @@ public class QBColumnPart extends QBAbstractPart implements NodeEditPart {
             }
         });
         return figure;
+    }
+
+    /**
+     * Dragging from a column row draws a JOIN line to another column (instead
+     * of selecting/moving the row). Tables are moved by dragging their title.
+     */
+    @Override
+    public DragTracker getDragTracker(Request request) {
+        return new ConnectionDragCreationTool();
     }
 
     @Override

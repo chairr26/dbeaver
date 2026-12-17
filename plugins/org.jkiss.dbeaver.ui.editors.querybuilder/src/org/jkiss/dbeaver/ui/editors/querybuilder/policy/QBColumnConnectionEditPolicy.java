@@ -20,6 +20,7 @@ import org.eclipse.gef.commands.Command;
 import org.eclipse.gef.commands.UnexecutableCommand;
 import org.eclipse.gef.editpolicies.GraphicalNodeEditPolicy;
 import org.eclipse.gef.requests.CreateConnectionRequest;
+import org.eclipse.gef.requests.ReconnectRequest;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.ui.UIUtils;
 import org.jkiss.dbeaver.ui.editors.querybuilder.command.QBJoinCreateCommand;
@@ -88,6 +89,18 @@ public class QBColumnConnectionEditPolicy extends GraphicalNodeEditPolicy {
             result[0] = QBKeyUtils.looksLikeConventionalKey(source, target);
         }
         return result[0];
+    }
+
+    @Override
+    protected Command getReconnectSourceCommand(ReconnectRequest request) {
+        // Moving an existing join's end point is not supported - delete the
+        // join and draw a new one instead.
+        return null;
+    }
+
+    @Override
+    protected Command getReconnectTargetCommand(ReconnectRequest request) {
+        return null;
     }
 
     private boolean confirmNoKeyJoin(QBColumn source, QBColumn target) {
