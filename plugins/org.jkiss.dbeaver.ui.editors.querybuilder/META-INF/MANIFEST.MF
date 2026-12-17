@@ -1,0 +1,35 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Vendor: DBeaver Corp
+Bundle-Name: DBeaver Visual Query Builder (Community)
+Bundle-SymbolicName: org.jkiss.dbeaver.ui.editors.querybuilder;singleton:=true
+Bundle-Version: 1.0.0.qualifier
+Bundle-RequiredExecutionEnvironment: JavaSE-25
+Bundle-Activator: org.jkiss.dbeaver.ui.editors.querybuilder.internal.QBActivator
+Bundle-ActivationPolicy: lazy
+Require-Bundle: org.eclipse.core.expressions,
+ org.eclipse.e4.core.services,
+ org.eclipse.e4.ui.css.swt.theme,
+ org.eclipse.gef;visibility:=reexport,
+ org.jkiss.dbeaver.model;visibility:=reexport,
+ org.jkiss.dbeaver.model.rcp,
+ org.jkiss.dbeaver.model.sql,
+ org.jkiss.dbeaver.registry,
+ org.jkiss.dbeaver.ui,
+ org.jkiss.dbeaver.ui.editors.base,
+ org.jkiss.dbeaver.ui.editors.entity,
+ org.jkiss.dbeaver.ui.editors.erd;visibility:=reexport,
+ org.jkiss.dbeaver.ui.editors.sql,
+ org.jkiss.dbeaver.ui.navigator,
+ org.osgi.service.event
+Export-Package: org.jkiss.dbeaver.ui.editors.querybuilder,
+ org.jkiss.dbeaver.ui.editors.querybuilder.command,
+ org.jkiss.dbeaver.ui.editors.querybuilder.dnd,
+ org.jkiss.dbeaver.ui.editors.querybuilder.editor,
+ org.jkiss.dbeaver.ui.editors.querybuilder.figures,
+ org.jkiss.dbeaver.ui.editors.querybuilder.model,
+ org.jkiss.dbeaver.ui.editors.querybuilder.navigator,
+ org.jkiss.dbeaver.ui.editors.querybuilder.part,
+ org.jkiss.dbeaver.ui.editors.querybuilder.policy,
+ org.jkiss.dbeaver.ui.editors.querybuilder.sql
+Automatic-Module-Name: org.jkiss.dbeaver.ui.editors.querybuilder

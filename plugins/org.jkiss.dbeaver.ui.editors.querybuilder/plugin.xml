@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+
+    <extension point="org.eclipse.ui.editors">
+        <editor name="%editor.org.jkiss.dbeaver.ui.editors.querybuilder.editor.QBEditor.name"
+                icon="platform:/plugin/org.jkiss.dbeaver.ui/icons/sql/sql_table.svg"
+                class="org.jkiss.dbeaver.ui.editors.querybuilder.editor.QBEditor"
+                id="org.jkiss.dbeaver.ui.editors.querybuilder.editor.QBEditor">
+        </editor>
+    </extension>
+
+    <extension point="org.eclipse.ui.commands">
+        <command id="org.jkiss.dbeaver.querybuilder.open"
+                 name="%command.org.jkiss.dbeaver.querybuilder.open.name"
+                 description="%command.org.jkiss.dbeaver.querybuilder.open.description"
+                 categoryId="org.jkiss.dbeaver.core.navigator"/>
+    </extension>
+
+    <extension point="org.eclipse.ui.commandImages">
+        <image commandId="org.jkiss.dbeaver.querybuilder.open" icon="platform:/plugin/org.jkiss.dbeaver.ui/icons/sql/sql_table.svg"/>
+    </extension>
+
+    <extension point="org.eclipse.ui.handlers">
+        <handler commandId="org.jkiss.dbeaver.querybuilder.open"
+                 class="org.jkiss.dbeaver.ui.editors.querybuilder.navigator.OpenQueryBuilderHandler">
+            <enabledWhen>
+                <with variable="selection">
+                    <count value="+"/>
+                    <iterate operator="and">
+                        <adapt type="org.jkiss.dbeaver.model.struct.DBSObject">
+                            <or>
+                                <instanceof value="org.jkiss.dbeaver.model.struct.rdb.DBSTable"/>
+                                <test property="org.jkiss.dbeaver.model.isTableContainer"/>
+                            </or>
+                        </adapt>
+                    </iterate>
+                </with>
+            </enabledWhen>
+        </handler>
+    </extension>
+
+    <extension point="org.eclipse.ui.menus">
+        <menuContribution allPopups="false" locationURI="popup:org.eclipse.ui.popup.any?after=additions">
+            <command commandId="org.jkiss.dbeaver.querybuilder.open"
+                      label="%command.org.jkiss.dbeaver.querybuilder.open.name">
+                <visibleWhen checkEnabled="true"/>
+            </command>
+        </menuContribution>
+    </extension>
+
+</plugin>
