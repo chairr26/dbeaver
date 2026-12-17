@@ -24,6 +24,7 @@ import org.jkiss.dbeaver.ui.editors.querybuilder.model.*;
 import org.jkiss.utils.CommonUtils;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -52,7 +53,6 @@ public class QBSQLGenerator {
 
         appendSelect(sql, model, hasAggregates);
         appendFrom(sql, model);
-        appendJoins(sql, model, dialect);
         appendWhere(sql, model);
         if (hasAggregates) {
             appendGroupBy(sql, model);
@@ -100,36 +100,79 @@ public class QBSQLGenerator {
         return expr;
     }
 
+    /**
+     * Writes FROM plus all JOIN clauses. Joins are emitted in a connected order
+     * starting from the first table: each JOIN must bring in a table that is
+     * not in the query yet, otherwise the database rejects it ("table specified
+     * more than once"). A join drawn in the "wrong" direction is simply turned
+     * around (LEFT becomes RIGHT and vice versa so the meaning stays the same),
+     * and extra joins between tables that are already present become additional
+     * AND conditions of the JOIN that brought the later table in.
+     */
     private static void appendFrom(StringBuilder sql, QBQueryModel model) {
-        QBTable first = model.getTables().getFirst();
+        List<QBTable> tables = model.getTables();
+        QBTable first = tables.getFirst();
         sql.append("\nFROM ").append(tableRef(first));
 
-        // Tables that never got connected by a join end up here as an explicit,
-        // comma-separated cartesian product - still valid SQL, but the UI (see
-        // QBEditorPart) warns about it via QBQueryModel#findUnjoinedTables so the
-        // user can fix it before running a query that may return far more rows
-        // than expected.
-        Set<QBTable> joined = new LinkedHashSet<>();
-        joined.add(first);
-        for (QBJoin join : model.getJoins()) {
-            joined.add(join.getSourceTable());
-            joined.add(join.getTargetTable());
-        }
-        for (QBTable table : model.getTables()) {
-            if (!joined.contains(table) && table != first) {
-                sql.append(",\n     ").append(tableRef(table));
+        Set<QBTable> emitted = new LinkedHashSet<>();
+        emitted.add(first);
+        List<QBJoin> pending = new ArrayList<>(model.getJoins());
+
+        while (emitted.size() < tables.size()) {
+            QBJoin next = null;
+            for (QBJoin join : pending) {
+                if (emitted.contains(join.getSourceTable()) != emitted.contains(join.getTargetTable())) {
+                    next = join;
+                    break;
+                }
+            }
+            if (next == null) {
+                // Nothing connects the remaining tables to the ones already in the
+                // query: add the next one as an explicit CROSS JOIN (same result
+                // as a comma, but safe to mix with the JOIN syntax around it).
+                // The editor shows a warning about this.
+                for (QBTable table : tables) {
+                    if (!emitted.contains(table)) {
+                        sql.append("\n    CROSS JOIN ").append(tableRef(table));
+                        emitted.add(table);
+                        break;
+                    }
+                }
+                continue;
+            }
+            pending.remove(next);
+            boolean reversed = emitted.contains(next.getTargetTable());
+            QBTable added = reversed ? next.getSourceTable() : next.getTargetTable();
+            QBJoinType joinType = reversed ? mirror(next.getJoinType()) : next.getJoinType();
+
+            sql.append("\n    ").append(joinType.getSqlKeyword()).append(" ").append(tableRef(added));
+            emitted.add(added);
+            if (!joinType.supportsCondition()) {
+                continue;
+            }
+            sql.append(" ON ").append(next.getConditionText());
+            // other joins between the new table and tables already present
+            for (Iterator<QBJoin> it = pending.iterator(); it.hasNext(); ) {
+                QBJoin extra = it.next();
+                if (emitted.contains(extra.getSourceTable()) && emitted.contains(extra.getTargetTable())
+                    && (extra.getSourceTable() == added || extra.getTargetTable() == added)
+                    && extra.getJoinType().supportsCondition()) {
+                    sql.append(" AND ").append(extra.getConditionText());
+                    it.remove();
+                }
             }
         }
     }
 
-    private static void appendJoins(StringBuilder sql, QBQueryModel model, SQLDialect dialect) {
-        for (QBJoin join : model.getJoins()) {
-            sql.append("\n    ").append(join.getJoinType().getSqlKeyword())
-                .append(" ").append(tableRef(join.getTargetTable()));
-            if (join.getJoinType().supportsCondition()) {
-                sql.append(" ON ").append(join.getConditionText());
-            }
-        }
+    @NotNull
+    private static QBJoinType mirror(@NotNull QBJoinType type) {
+        return switch (type) {
+            case LEFT -> QBJoinType.RIGHT;
+            case LEFT_OUTER -> QBJoinType.RIGHT_OUTER;
+            case RIGHT -> QBJoinType.LEFT;
+            case RIGHT_OUTER -> QBJoinType.LEFT_OUTER;
+            default -> type;
+        };
     }
 
     private static String tableRef(QBTable table) {
